@@ -11,7 +11,10 @@ from datetime import datetime
 # ==========================================
 # 1. 設定エリア
 # ==========================================
-GEMINI_API_KEY = "AIzaSyBMqlEgTM5Q4lqTnWtcusHRWFZFHI67ey8" 
+# APIキーは環境変数 GEMINI_API_KEY から読む（コードに直接書かない）
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+if not GEMINI_API_KEY:
+    raise SystemExit("環境変数 GEMINI_API_KEY を設定してください")
 # 2.0が枯渇している場合、1.5-flashに変えると動く可能性があります
 MODEL_NAME = "gemini-1.5-flash" 
 
