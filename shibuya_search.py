@@ -2,10 +2,14 @@ import requests
 from bs4 import BeautifulSoup
 from google import genai
 import time
+import os
 import re # 数字判定用のライブラリ
 
 # --- 設定エリア ---
-GEMINI_API_KEY = "AIzaSyBMqlEgTM5Q4lqTnWtcusHRWFZFHI67ey8" 
+# APIキーは環境変数 GEMINI_API_KEY から読む（コードに直接書かない）
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+if not GEMINI_API_KEY:
+    raise SystemExit("環境変数 GEMINI_API_KEY を設定してください")
 LIST_URL = "https://fujoho.jp/index.php?p=shop_list&a=16&k=38"
 
 client = genai.Client(api_key=GEMINI_API_KEY)
