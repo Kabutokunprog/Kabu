@@ -21,6 +21,7 @@
 - 作業の区切りごとに更新。30行以内。古い履歴は要約して圧縮
 ## このアプリ固有
 - 本番はVercel。`vercel.json` で全URLを `Kabu01.py`（Flask「戦略司令室」）へ送る。`/tenbagger` は `tenbagger.py` のBlueprint（部品）として登録
+- `/ichisetsu/` は `ichisetsu/` フォルダのBlueprint（今日の一節）。新しいアプリは必ず専用フォルダに分ける
 - 依存ライブラリは `requirements.txt`（Flask / pandas / yfinance / numpy）
 - テンバガー候補の相談前に `docs/investment-log.md`（投資記録・振り返り）を読む
 - `app.py`・`take_app.py`(Streamlit)・`株価加熱度他.py` 等は旧版／単体スクリプト。`TakeNewsNavi_v3.gs` はGoogle Apps Script、`Jun-KanaPhoto/` は別の静的サイト

@@ -4,9 +4,11 @@ import yfinance as yf
 import numpy as np
 
 from tenbagger import bp as tenbagger_bp
+from ichisetsu import bp as ichisetsu_bp
 
 app = Flask(__name__)
 app.register_blueprint(tenbagger_bp)
+app.register_blueprint(ichisetsu_bp)
 
 # ★5/29時点の実際の資産額順に厳密にソートした配列（結合バグを防ぐためTupleのListで定義）
 ORDERED_ASSETS = [
