@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3f6f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="英会話壁打ち">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<link rel="icon" href="/static/icon-180.png">
+<title>英会話壁打ち</title>
+<style>
+  :root { --bg:#f3f6f4; --card:#fff; --ink:#1d2b26; --sub:#5a6b64; --line:#d7e0db; --main:#14664f; --soft:#e0efe8; --rec:#b3261e; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.65 -apple-system,"Hiragino Sans",sans-serif; }
+  main { max-width:620px; margin:auto; padding:calc(18px + env(safe-area-inset-top)) 16px 32px; }
+  h1 { font-size:24px; margin:8px 0 4px; } h2 { font-size:17px; margin:0 0 8px; }
+  p { margin:0 0 12px; } .sub { color:var(--sub); font-size:14px; }
+  button,input { font:inherit; }
+  button { min-height:46px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 16px; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  button:focus-visible,input:focus-visible { outline:3px solid #6fb79f; outline-offset:2px; }
+  .main { width:100%; min-height:56px; background:var(--main); border-color:var(--main); color:#fff; font-weight:700; font-size:18px; }
+  .main.rec { background:var(--rec); border-color:var(--rec); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin:0 0 14px; }
+  .topics { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 20px; border:0; padding:0; }
+  .topics legend { font-weight:700; margin-bottom:8px; }
+  .topics input { position:absolute; opacity:0; }
+  .topics span { display:block; padding:9px 14px; border:1px solid var(--line); border-radius:999px; background:var(--card); }
+  .topics input:checked + span { background:var(--main); border-color:var(--main); color:#fff; }
+  .topics input:focus-visible + span { outline:3px solid #6fb79f; outline-offset:2px; }
+  #pass { width:100%; min-height:46px; padding:8px 12px; border:1px solid var(--line); border-radius:12px; margin:4px 0 18px; }
+  .bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  #clock { font-variant-numeric:tabular-nums; color:var(--sub); }
+  #talk main { padding-bottom:190px; }
+  .msg { padding:12px 14px; border-radius:16px; margin:0 0 12px; overflow-wrap:anywhere; }
+  .ai { background:var(--card); border:1px solid var(--line); margin-right:24px; font-size:20px; line-height:1.55; }
+  .user { background:var(--soft); margin-left:48px; }
+  .listen { min-height:44px; font-size:14px; padding:4px 14px; margin-top:8px; display:block; color:var(--main); }
+  .dock { position:fixed; inset:auto 0 0; background:var(--bg); border-top:1px solid var(--line); padding:10px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .dock > div { max-width:588px; margin:auto; }
+  #status { min-height:26px; text-align:center; font-size:14px; color:var(--sub); margin-bottom:6px; }
+  .error { color:var(--rec) !important; font-weight:600; }
+  #resend { width:100%; margin-bottom:8px; }
+  .before { color:var(--sub); } .after { font-size:19px; font-weight:700; margin:2px 0 8px; }
+  .tag { font-size:13px; color:var(--sub); display:block; }
+  ul { margin:0; padding-left:20px; }
+</style>
+</head>
+<body>
+<section id="home"><main>
+  <h1>英会話壁打ち</h1>
+  <p class="sub">英検準1級を意識した会話の練習です。会話中は間違いを直しません。終わったあとに改善点をまとめます。</p>
+  <form id="form">
+    <fieldset class="topics"><legend>今日の話題</legend>
+      {% for key, label in topics %}<label><input type="radio" name="topic" value="{{ key }}"{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+    </fieldset>
+    <label for="pass">合言葉</label>
+    <input id="pass" type="password" autocomplete="current-password" required>
+    <button class="main" id="begin">会話を始める</button>
+    <p id="homeStatus" class="sub" role="status" style="margin-top:12px"></p>
+  </form>
+  <p class="sub">相手はAIです。声と会話の内容は、返事を作るためにGoogleのAIへ送られます。氏名や住所などは話さないでください。</p>
+</main></section>
+
+<section id="talk" hidden><main>
+  <div class="bar"><span id="clock">0:00</span><button id="finish">終わって振り返る</button></div>
+  <div id="log" aria-live="polite"></div>
+</main>
+<div class="dock"><div>
+  <div id="status" role="status"></div>
+  <button id="resend" hidden>同じ録音をもう一度送る</button>
+  <button id="mic" class="main">話す</button>
+</div></div></section>
+
+<section id="review" hidden><main>
+  <h1>今日の振り返り</h1>
+  <div id="result"></div>
+  <button id="again" class="main">もう一度会話する</button>
+</main></section>
+<audio id="player"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX_SEC = 120, player = $('player');
+let topic, history_, busy = false, recorder = null, stopTimer, startedAt, clockTimer, lastWav = null;
+const voices = new Map();
+$('pass').value = localStorage.getItem('eikaiwa_pass') || '';
+
+function show(id) { for (const s of ['home','talk','review']) $(s).hidden = s !== id; scrollTo(0, 0); }
+function status(text, error) { $('status').textContent = text; $('status').className = error ? 'error' : ''; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+async function api(path, body) {
+  const headers = { 'X-Passcode': encodeURIComponent($('pass').value) };
+  if (!(body instanceof FormData)) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
+  let res;
+  try { res = await fetch('/api/' + path, { method: 'POST', headers, body }); }
+  catch { throw new Error('通信できませんでした。電波の状態を確認してください。'); }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'エラーが起きました。もう一度お試しください。');
+  return res;
+}
+
+/* iPhoneは、画面を押した瞬間に一度音を鳴らしておかないと後から自動再生できない */
+function wavBlob(samples, rate) {
+  const v = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, samples.length * 2, true);
+  samples.forEach((s, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+  return new Blob([v], { type: 'audio/wav' });
+}
+function unlock() {
+  player.src = URL.createObjectURL(wavBlob(new Float32Array(800), 16000));
+  player.play().catch(() => {});
+}
+
+function getVoice(text) {
+  if (!voices.has(text)) {
+    const p = api('speak', { text }).then(r => r.blob()).then(b => URL.createObjectURL(b));
+    p.catch(() => voices.delete(text));
+    voices.set(text, p);
+  }
+  return voices.get(text);
+}
+let playNo = 0;
+async function play(text, say) {
+  const no = ++playNo;
+  player.pause();
+  say('声を準備しています…');
+  try {
+    const url = await getVoice(text);
+    if (no !== playNo || recorder) return;
+    player.src = url;
+    await player.play();
+    say('');
+  } catch (e) {
+    if (no === playNo) say(e.name === 'NotAllowedError' ? '「声を聞く」を押すと再生します。' : '声を再生できませんでした。文字を読んで続けられます。');
+  }
+}
+function listenButton(text, say) {
+  const b = el('button', 'listen', '▶ 声を聞く');
+  b.type = 'button';
+  b.onclick = () => { if (!recorder) play(text, say); };
+  return b;
+}
+
+function add(role, text, pronunciation = '') {
+  history_.push({ role, text, pronunciation });
+  const m = el('div', 'msg ' + role);
+  m.append(el('div', '', text));
+  if (role === 'ai') m.append(listenButton(text, status));
+  $('log').append(m);
+  m.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function setBusy(b) { busy = b; $('mic').disabled = $('finish').disabled = $('resend').disabled = b; }
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if (busy) return;
+  unlock();
+  topic = new FormData($('form')).get('topic');
+  setBusy(true); $('begin').disabled = true;
+  $('homeStatus').className = 'sub'; $('homeStatus').textContent = '相手を呼んでいます…';
+  try {
+    const { reply } = await (await api('start', { topic })).json();
+    localStorage.setItem('eikaiwa_pass', $('pass').value);
+    history_ = []; lastWav = null; $('log').replaceChildren(); $('resend').hidden = true;
+    $('homeStatus').textContent = '';
+    show('talk');
+    startedAt = Date.now(); clearInterval(clockTimer);
+    $('clock').textContent = '0:00';
+    clockTimer = setInterval(() => {
+      const s = Math.floor((Date.now() - startedAt) / 1000);
+      $('clock').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + (s >= 600 ? '　そろそろ振り返りましょう' : '');
+    }, 1000);
+    add('ai', reply);
+    play(reply, status);
+  } catch (err) { $('homeStatus').className = 'error'; $('homeStatus').textContent = err.message; }
+  setBusy(false); $('begin').disabled = false;
+};
+
+$('mic').onclick = async () => {
+  if (recorder) { recorder.stop(); return; }
+  if (busy) return;
+  playNo++; player.pause();
+  setBusy(true);
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { setBusy(false); return status('マイクを使えません。iPhoneの設定でマイクを許可してください。', true); }
+  const chunks = [];
+  const rec = new MediaRecorder(stream);
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = async () => {
+    clearTimeout(stopTimer);
+    stream.getTracks().forEach(t => t.stop());
+    recorder = null;
+    $('mic').textContent = '話す'; $('mic').classList.remove('rec');
+    setBusy(true);
+    status('録音を準備しています…');
+    try { lastWav = await toWav(new Blob(chunks, { type: rec.mimeType })); }
+    catch { setBusy(false); return status('録音できませんでした。もう一度話してください。', true); }
+    send();
+  };
+  rec.start();
+  recorder = rec;
+  setBusy(false); $('finish').disabled = true; $('resend').hidden = true;
+  $('mic').textContent = '話し終わった'; $('mic').classList.add('rec');
+  status('聞いています。考えながらで大丈夫です（最長2分）');
+  stopTimer = setTimeout(() => recorder && recorder.stop(), MAX_SEC * 1000);
+};
+
+/* 録音を、AIが読める軽い形（16kHzのWAV）に変換する */
+async function toWav(blob) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer()).finally(() => ctx.close());
+  const off = new OfflineAudioContext(1, Math.ceil(Math.min(buf.duration, MAX_SEC + 5) * 16000), 16000);
+  const src = off.createBufferSource();
+  src.buffer = buf; src.connect(off.destination); src.start();
+  return wavBlob((await off.startRendering()).getChannelData(0), 16000);
+}
+
+async function send() {
+  setBusy(true); $('resend').hidden = true;
+  status('相手が考えています…');
+  const form = new FormData();
+  form.append('topic', topic);
+  form.append('history', JSON.stringify(history_));
+  form.append('audio', lastWav, 'answer.wav');
+  try {
+    const r = await (await api('turn', form)).json();
+    if (r.transcript.trim()) add('user', r.transcript, r.pronunciation);
+    add('ai', r.reply);
+    lastWav = null;
+    play(r.reply, status);
+  } catch (err) { status(err.message, true); $('resend').hidden = false; }
+  setBusy(false);
+}
+$('resend').onclick = () => { if (!busy && lastWav) send(); };
+
+$('finish').onclick = async () => {
+  if (busy || recorder) return;
+  if (!history_.some(m => m.role === 'user')) { playNo++; player.pause(); clearInterval(clockTimer); return show('home'); }
+  playNo++; player.pause();
+  setBusy(true); status('改善点をまとめています。少しお待ちください…');
+  try {
+    const f = await (await api('feedback', { history: history_ })).json();
+    clearInterval(clockTimer);
+    render(f); show('review');
+  } catch (err) { status(err.message, true); }
+  setBusy(false);
+};
+
+function card(title, ...children) { const c = el('section', 'card'); c.append(el('h2', '', title), ...children); return c; }
+function render(f) {
+  const out = $('result');
+  const ul = el('ul'); f.good_points.forEach(t => ul.append(el('li', '', t)));
+  out.replaceChildren(card('良かった点', ul));
+  if (!f.fixes.length) out.append(card('直すとよい点', el('p', '', '今回は大きく直す点はありませんでした。')));
+  f.fixes.forEach((x, i) => {
+    const note = el('p', 'sub'); note.setAttribute('role', 'status');
+    out.append(card('直すとよい点 ' + (i + 1),
+      el('span', 'tag', 'あなたの発言'), el('p', 'before', x.original),
+      el('span', 'tag', 'より自然な言い方'), el('p', 'after', x.better),
+      el('p', '', x.reason),
+      listenButton(x.better, t => note.textContent = t), note,
+      el('p', 'sub', '声を聞いてから、見ないで3回言ってみましょう。')));
+  });
+  out.append(card('準1級の面接に向けて', el('p', '', f.exam_comment)));
+  if (f.pronunciation) out.append(card('発音のヒント（目安）', el('p', '', f.pronunciation)));
+  out.append(card('次回の目標', el('p', '', f.next_goal)));
+}
+$('again').onclick = () => { playNo++; player.pause(); show('home'); };
+</script>
+</body>
+</html>
