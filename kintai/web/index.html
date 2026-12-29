@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 勤怠記録 v2.0（Vercel + Supabase 版） -->
+<!-- 勤怠記録 v2.1（Vercel + Supabase 版） -->
 <html>
 <head>
 <title>勤怠</title>
@@ -151,7 +151,7 @@
   <section id="p-review" class="page">
     <div class="card">
       <div class="row">
-        <h2 style="margin:0">振り返り</h2>
+        <h2 style="margin:0">月度・年度</h2>
         <select id="year-select" onchange="loadYear(this.value)" style="width:120px"></select>
       </div>
       <div id="year-body"><div class="loading">…</div></div>
@@ -212,8 +212,8 @@
 <!-- 下のタブ -->
 <nav class="tabs">
   <button class="active" data-p="home" onclick="go('home')"><span>⏱</span>打刻</button>
-  <button data-p="table" onclick="go('table')"><span>📅</span>勤怠表</button>
-  <button data-p="review" onclick="go('review')"><span>📊</span>振り返り</button>
+  <button data-p="table" onclick="go('table')"><span>📅</span>日・週</button>
+  <button data-p="review" onclick="go('review')"><span>📊</span>月度</button>
   <button data-p="tax" onclick="go('tax')"><span>💴</span>税金</button>
   <button data-p="set" onclick="go('set')"><span>⚙️</span>設定</button>
 </nav>
@@ -654,7 +654,7 @@ function addHours_(time, hours) {
 
 </script>
 <script>
-  var INDEX_VERSION = 'v2.0';
+  var INDEX_VERSION = 'v2.1';
   var D = null;            // ホームのデータ
   var curMonth = null;     // 勤怠表で表示中の月
   var monthList = [];
@@ -893,7 +893,7 @@ function addHours_(time, hours) {
       (d.isCurrent ? '　年末見込み ' + man(d.projection) : '') + (diff ? '　' + diff : '') + '</div>';
 
     var max = Math.max(1, Math.max.apply(null, d.months.map(function (m) { return m.salary; })));
-    $('year-months').innerHTML = '<h3>月ごとの給与</h3><div class="sub">棒をタップするとその月の勤怠表を開きます</div>' +
+    $('year-months').innerHTML = '<h3>月ごとの給与</h3><div class="sub">棒をタップするとその月の「日・週」を開きます</div>' +
       '<div class="mbars">' + d.months.map(function (m) {
         return '<div class="m" onclick="openMonth(\'' + m.ym + '\')"><div style="font-size:9px;text-align:center;color:var(--sub)">' +
           (m.salary ? (m.salary / 10000).toFixed(1) : '') + '</div><div class="col" style="height:' + (m.salary / max * 95) + 'px"></div></div>';
